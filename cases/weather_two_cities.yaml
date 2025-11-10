@@ -1,0 +1,10 @@
+id: weather_two_cities
+prompt: 查询上海和杭州今天的天气
+tools: [get_weather, get_time]
+expected_calls:
+  - name: get_weather
+    arguments:
+      city: {one_of: [上海, 上海市]}
+  - name: get_weather
+    arguments:
+      city: {equals: 杭州}

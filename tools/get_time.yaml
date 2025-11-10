@@ -1,0 +1,10 @@
+name: get_time
+description: 查询指定城市的当前时间
+parameters:
+  type: object
+  properties:
+    timezone:
+      type: string
+      description: 时区名称，例如 Asia/Shanghai
+  required: [timezone]
+  additionalProperties: false

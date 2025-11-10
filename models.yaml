@@ -1,0 +1,11 @@
+models:
+  - alias: model-a
+    model: example-model-a
+    adapter: openai-compatible
+    base_url: https://api.example.com/v1
+    api_key_env: MODEL_A_API_KEY
+  - alias: model-b
+    model: example-model-b
+    adapter: openai-compatible
+    base_url: https://api.example.com/v1
+    api_key_env: MODEL_B_API_KEY

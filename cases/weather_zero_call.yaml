@@ -1,0 +1,4 @@
+id: weather_zero_call
+prompt: 你好，介绍一下你自己
+tools: [get_weather]
+expected_calls: []
