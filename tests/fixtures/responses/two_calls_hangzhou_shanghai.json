@@ -1,0 +1,7 @@
+{
+  "finish_reason": "tool_calls",
+  "calls": [
+    {"name": "get_weather", "arguments": {"city": "杭州"}},
+    {"name": "get_weather", "arguments": {"city": "上海"}}
+  ]
+}

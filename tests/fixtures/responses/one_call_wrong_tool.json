@@ -1,0 +1,6 @@
+{
+  "finish_reason": "tool_calls",
+  "calls": [
+    {"name": "get_time", "arguments": {"timezone": "Asia/Shanghai"}}
+  ]
+}
