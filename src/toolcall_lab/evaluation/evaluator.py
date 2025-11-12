@@ -96,7 +96,7 @@ def evaluate_case(
     matched_expected = {i for i, _ in matched_pairs}
     matched_actual = {j for _, j in matched_pairs}
     result["issues"] = _explain(
-        case, response, reasons, matched_expected, matched_actual
+        case, response, reasons, matched_expected, matched_actual, matched_pairs
     )
     return result
 
@@ -107,42 +107,22 @@ def _explain(
     reasons: dict[tuple[int, int], list[dict[str, Any]]],
     matched_expected: set[int],
     matched_actual: set[int],
+    matched_pairs: list[tuple[int, int]],
 ) -> list[dict[str, Any]]:
-    """先锁定正确配对，再解释剩余调用：同名一一对应时给出字段级原因。"""
+    """先锁定正确配对，再解释剩余调用：唯一对应时给出字段级原因，否则只报遗漏与重复。"""
     issues: list[dict[str, Any]] = []
     unmatched_expected = [i for i in range(len(case.expected_calls)) if i not in matched_expected]
     unmatched_actual = [j for j in range(len(response.calls)) if j not in matched_actual]
 
-    remaining_expected = list(unmatched_expected)
-    remaining_actual = list(unmatched_actual)
+    expected_names = {spec.name for spec in case.expected_calls}
+    matched_tool_names = {case.expected_calls[i].name for i, _ in matched_pairs}
+    actual_name_counts: dict[str, int] = {}
+    for call in response.calls:
+        actual_name_counts[call.name] = actual_name_counts.get(call.name, 0) + 1
 
-    # 同名、且两侧各剩一个时，唯一对应关系可以直接比较
-    for i in list(remaining_expected):
-        expected = case.expected_calls[i]
-        same_name = [j for j in remaining_actual if response.calls[j].name == expected.name]
-        same_name_expected = [
-            k for k in remaining_expected if case.expected_calls[k].name == expected.name
-        ]
-        if len(same_name) == 1 and len(same_name_expected) == 1:
-            j = same_name[0]
-            issues.extend(reasons.get((i, j), []))
-            remaining_expected.remove(i)
-            remaining_actual.remove(j)
-
-    for i in remaining_expected:
-        expected = case.expected_calls[i]
-        issues.append(
-            {
-                "code": "missing",
-                "expected": i,
-                "tool": expected.name,
-                "message": f"缺少对工具 {expected.name} 的一次预期调用",
-            }
-        )
-
-    for j in remaining_actual:
+    consumed_actual: set[int] = set()
+    for j in list(unmatched_actual):
         call = response.calls[j]
-        expected_names = {spec.name for spec in case.expected_calls}
         if call.name not in expected_names:
             issues.append(
                 {
@@ -152,7 +132,43 @@ def _explain(
                     "message": f"调用了预期之外的工具 {call.name}",
                 }
             )
-        else:
+            consumed_actual.add(j)
+
+    for i in unmatched_expected:
+        expected = case.expected_calls[i]
+        same_name_actual = [
+            j
+            for j in unmatched_actual
+            if j not in consumed_actual and response.calls[j].name == expected.name
+        ]
+        same_name_expected = [
+            k for k in unmatched_expected if case.expected_calls[k].name == expected.name
+        ]
+        unique_pair = (
+            len(same_name_actual) == 1
+            and len(same_name_expected) == 1
+            and expected.name not in matched_tool_names
+            and actual_name_counts.get(expected.name) == 1
+        )
+        if unique_pair:
+            j = same_name_actual[0]
+            issues.extend(reasons.get((i, j), []))
+            consumed_actual.add(j)
+            continue
+        issues.append(
+            {
+                "code": "missing",
+                "expected": i,
+                "tool": expected.name,
+                "message": f"缺少对工具 {expected.name} 的一次预期调用",
+            }
+        )
+
+    for j in unmatched_actual:
+        if j in consumed_actual:
+            continue
+        call = response.calls[j]
+        if call.name in expected_names:
             issues.append(
                 {
                     "code": "duplicate",
