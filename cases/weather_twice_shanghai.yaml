@@ -1,0 +1,10 @@
+id: weather_twice_shanghai
+prompt: 查询上海和上海今天的天气
+tools: [get_weather]
+expected_calls:
+  - name: get_weather
+    arguments:
+      city: {equals: 上海}
+  - name: get_weather
+    arguments:
+      city: {equals: 上海}
