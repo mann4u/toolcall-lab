@@ -89,6 +89,10 @@ class ModelEntry(_Strict):
     adapter: str
     base_url: str
     api_key_env: str
+    temperature: float | None = None
+    max_tokens: int | None = None
+    supports_tools: bool = True
+    supports_multiple_calls: bool = True
 
     @field_validator("adapter")
     @classmethod
@@ -96,6 +100,15 @@ class ModelEntry(_Strict):
         if value != "openai-compatible":
             raise ValueError("首版只支持 openai-compatible 适配器")
         return value
+
+    def generation_settings(self) -> dict[str, Any]:
+        """可比较的生成设置，用于报告记录。"""
+        return {
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "supports_tools": self.supports_tools,
+            "supports_multiple_calls": self.supports_multiple_calls,
+        }
 
 
 class ModelsFile(_Strict):
