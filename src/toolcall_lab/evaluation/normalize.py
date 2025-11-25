@@ -16,6 +16,22 @@ class ActualCall:
     parse_error: str | None = None
 
     @classmethod
+    def from_raw(cls, index: int, name: str, raw_arguments: str) -> ActualCall:
+        """从原始参数 JSON 字符串构造；解析失败保留原因而不抛异常。"""
+        try:
+            parsed = json.loads(raw_arguments)
+        except json.JSONDecodeError as exc:
+            return cls(index=index, name=name, raw_arguments=raw_arguments, parse_error=str(exc))
+        if not isinstance(parsed, dict):
+            return cls(
+                index=index,
+                name=name,
+                raw_arguments=raw_arguments,
+                parse_error="参数 JSON 顶层必须是对象",
+            )
+        return cls(index=index, name=name, raw_arguments=raw_arguments, arguments=parsed)
+
+    @classmethod
     def from_dict(cls, index: int, data: Any) -> ActualCall:
         if not isinstance(data, dict):
             raise ValueError(f"第 {index} 个调用必须是映射")
