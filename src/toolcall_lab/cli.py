@@ -7,9 +7,12 @@ from typing import Any
 import typer
 from rich.console import Console
 
+from .adapters import FixtureAdapter, OpenAICompatibleAdapter
 from .config.errors import ConfigError
-from .config.project import load_project, load_tools
+from .config.models import Case, ModelEntry
+from .config.project import Project, load_project, load_tools
 from .evaluation import StandardResponse, evaluate_case
+from .runner import RunResult, build_plan, run_plan, write_run_result
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -40,6 +43,94 @@ def _resolve_root(path: Path) -> Path:
     return path
 
 
+def _select_cases(project: Project, target: Path) -> list[Case] | None:
+    """支持单个用例文件、cases 目录或项目根目录。"""
+    if target.is_file():
+        resolved = target.resolve()
+        exact = [c for c in project.cases if project.case_files.get(c.id) == resolved]
+        if exact:
+            return exact
+        by_stem = [c for c in project.cases if c.id == target.stem]
+        return by_stem
+    return list(project.cases)
+
+
+def _select_models(project: Project, names: str | None) -> list[ModelEntry] | None:
+    if not project.models:
+        error_console.print("[red]错误[/red] 未找到 models.yaml 或模型配置为空")
+        return None
+    if names is None:
+        return list(project.models)
+    wanted = [name.strip() for name in names.split(",") if name.strip()]
+    by_alias = {entry.alias: entry for entry in project.models}
+    missing = [name for name in wanted if name not in by_alias]
+    if missing:
+        error_console.print(f"[red]错误[/red] 未声明的模型别名：{', '.join(missing)}")
+        return None
+    return [by_alias[name] for name in wanted]
+
+
+def _make_sender(fixtures: Path | None) -> tuple[Any, Any]:
+    if fixtures is not None:
+        adapter = FixtureAdapter(fixtures)
+        return adapter.send, adapter
+    adapter = OpenAICompatibleAdapter()
+    return adapter.send, adapter
+
+
+def _execute(
+    project: Project,
+    cases: list[Case],
+    models: list[ModelEntry],
+    fixtures: Path | None,
+) -> tuple[RunResult, list[str], list[str]]:
+    plan = build_plan(cases, models)
+    settings = {
+        entry.alias: {"model": entry.model, "settings": entry.generation_settings()}
+        for entry in models
+    }
+    send, _adapter = _make_sender(fixtures)
+    console.print(
+        f"计划执行 {plan.summary()['case_count']} 条用例 × {len(models)} 个模型，"
+        f"预计请求 {plan.expected_requests} 次"
+    )
+    run = run_plan(plan, project.tools, send, settings)
+    return run, [c.id for c in cases], [m.alias for m in models]
+
+
+def _exit_code(summary: dict[str, Any]) -> int:
+    stats = list(summary["models"].values())
+    if any(item["errors"] > 0 or item["unsupported"] > 0 for item in stats):
+        return EXIT_RUNTIME
+    if any(item["failed"] > 0 for item in stats):
+        return EXIT_FAILED
+    if all(item["decidable"] == 0 for item in stats):
+        return EXIT_RUNTIME
+    return EXIT_OK
+
+
+def _emit(run_result: RunResult, out: Path | None) -> int:
+    statuses = [item["status"] for item in run_result.results]
+    console.print(
+        f"通过 {statuses.count('pass')} · 失败 {statuses.count('fail')} · "
+        f"异常 {statuses.count('error')} · 不支持 {statuses.count('unsupported')}"
+    )
+    console.print_json(json.dumps(run_result.to_dict(), ensure_ascii=False))
+    if out is not None:
+        try:
+            out.mkdir(parents=True, exist_ok=True)
+            write_run_result(out / "results.json", run_result)
+        except OSError as exc:
+            error_console.print(f"[red]错误[/red] 报告写入失败：{exc}")
+            return EXIT_RUNTIME
+    statuses = [item["status"] for item in run_result.results]
+    if any(s in {"error", "unsupported"} for s in statuses):
+        return EXIT_RUNTIME
+    if any(s == "fail" for s in statuses):
+        return EXIT_FAILED
+    return EXIT_OK
+
+
 @app.command()
 def check(path: Path = typer.Argument(Path("."), help="项目根目录、cases 目录或单个用例文件")) -> None:
     """只读本地文件，列出有效用例数、工具引用和错误位置。"""
@@ -61,7 +152,7 @@ def evaluate(
     tools_dir: Path | None = typer.Option(None, "--tools", help="工具定义目录"),
     model: str | None = typer.Option(None, "--model", help="结果中记录的模型标识"),
 ) -> None:
-    """用固定响应离线评价一条用例（v0.1：零调用与单次调用）。"""
+    """用固定响应离线评价一条用例。"""
     root = _resolve_root(case_file)
     project = load_project(root)
     if tools_dir is not None:
@@ -71,15 +162,11 @@ def evaluate(
         _print_errors(project.errors)
         raise typer.Exit(EXIT_INVALID)
 
-    case = next(
-        (c for c in project.cases if project.case_files.get(c.id) == case_file.resolve()),
-        None,
-    )
-    if case is None:
-        case = next((c for c in project.cases if c.id == case_file.stem), None)
-    if case is None:
+    cases = _select_cases(project, case_file)
+    if not cases:
         error_console.print(f"[red]错误[/red] {case_file}: 未找到用例")
         raise typer.Exit(EXIT_INVALID)
+    case = cases[0]
 
     try:
         payload: Any = json.loads(response_file.read_text(encoding="utf-8"))
@@ -95,6 +182,32 @@ def evaluate(
     result = evaluate_case(case, project.tools, response, model=model)
     console.print_json(json.dumps(result, ensure_ascii=False))
     raise typer.Exit(EXIT_OK if result["status"] == "pass" else EXIT_FAILED)
+
+
+@app.command()
+def run(
+    target: Path = typer.Argument(Path("cases"), help="用例文件、cases 目录或项目根目录"),
+    model: str = typer.Option(..., "--model", help="模型别名，来自 models.yaml"),
+    fixtures: Path | None = typer.Option(None, "--fixtures", help="固定响应目录，离线运行"),
+    out: Path | None = typer.Option(None, "--out", help="报告输出目录"),
+) -> None:
+    """在一条或整组用例上运行一个模型。"""
+    root = _resolve_root(target)
+    project = load_project(root)
+    if project.errors:
+        _print_errors(project.errors)
+        raise typer.Exit(EXIT_INVALID)
+    cases = _select_cases(project, target)
+    if not cases:
+        error_console.print(f"[red]错误[/red] {target}: 没有可用用例")
+        raise typer.Exit(EXIT_INVALID)
+    models = _select_models(project, model)
+    if models is None:
+        raise typer.Exit(EXIT_INVALID)
+    run_result, _case_ids, _aliases = _execute(project, cases, models, fixtures)
+    raise typer.Exit(_emit(run_result, out))
+
+
 
 
 if __name__ == "__main__":
