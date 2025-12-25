@@ -6,7 +6,7 @@ __pycache__/
 .ruff_cache/
 build/
 dist/
-reports/
+/reports/
 
 # 本地计划与配图，始终不提交
 PLAN.md
