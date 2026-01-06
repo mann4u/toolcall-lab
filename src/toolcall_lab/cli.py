@@ -12,7 +12,8 @@ from .config.errors import ConfigError
 from .config.models import Case, ModelEntry
 from .config.project import Project, load_project, load_tools
 from .evaluation import StandardResponse, evaluate_case
-from .runner import RunResult, build_plan, run_plan, write_run_result
+from .reports import build_summary, render_terminal, write_reports
+from .runner import RunResult, build_plan, run_plan
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -109,26 +110,19 @@ def _exit_code(summary: dict[str, Any]) -> int:
     return EXIT_OK
 
 
-def _emit(run_result: RunResult, out: Path | None) -> int:
-    statuses = [item["status"] for item in run_result.results]
-    console.print(
-        f"通过 {statuses.count('pass')} · 失败 {statuses.count('fail')} · "
-        f"异常 {statuses.count('error')} · 不支持 {statuses.count('unsupported')}"
-    )
-    console.print_json(json.dumps(run_result.to_dict(), ensure_ascii=False))
+def _emit(
+    summary: dict[str, Any],
+    out: Path | None,
+) -> int:
+    console.print(render_terminal(summary))
     if out is not None:
         try:
-            out.mkdir(parents=True, exist_ok=True)
-            write_run_result(out / "results.json", run_result)
+            json_path, markdown_path = write_reports(summary, out)
         except OSError as exc:
             error_console.print(f"[red]错误[/red] 报告写入失败：{exc}")
             return EXIT_RUNTIME
-    statuses = [item["status"] for item in run_result.results]
-    if any(s in {"error", "unsupported"} for s in statuses):
-        return EXIT_RUNTIME
-    if any(s == "fail" for s in statuses):
-        return EXIT_FAILED
-    return EXIT_OK
+        console.print(f"已写入 {json_path} 与 {markdown_path}")
+    return _exit_code(summary)
 
 
 @app.command()
@@ -204,10 +198,34 @@ def run(
     models = _select_models(project, model)
     if models is None:
         raise typer.Exit(EXIT_INVALID)
-    run_result, _case_ids, _aliases = _execute(project, cases, models, fixtures)
-    raise typer.Exit(_emit(run_result, out))
+    run_result, case_ids, aliases = _execute(project, cases, models, fixtures)
+    summary = build_summary(run_result, case_ids, aliases)
+    raise typer.Exit(_emit(summary, out))
 
 
+@app.command()
+def compare(
+    target: Path = typer.Argument(Path("cases"), help="用例文件、cases 目录或项目根目录"),
+    models: str = typer.Option(..., "--models", help="模型别名，逗号分隔"),
+    fixtures: Path | None = typer.Option(None, "--fixtures", help="固定响应目录，离线运行"),
+    out: Path | None = typer.Option(None, "--out", help="报告输出目录"),
+) -> None:
+    """在相同用例集上逐个运行多个模型并按用例编号对齐。"""
+    root = _resolve_root(target)
+    project = load_project(root)
+    if project.errors:
+        _print_errors(project.errors)
+        raise typer.Exit(EXIT_INVALID)
+    cases = _select_cases(project, target)
+    if not cases:
+        error_console.print(f"[red]错误[/red] {target}: 没有可用用例")
+        raise typer.Exit(EXIT_INVALID)
+    selected = _select_models(project, models)
+    if selected is None:
+        raise typer.Exit(EXIT_INVALID)
+    run_result, case_ids, aliases = _execute(project, cases, selected, fixtures)
+    summary = build_summary(run_result, case_ids, aliases)
+    raise typer.Exit(_emit(summary, out))
 
 
 if __name__ == "__main__":
