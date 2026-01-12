@@ -1,0 +1,10 @@
+name: get_reimbursement
+description: 查询公司报销制度
+parameters:
+  type: object
+  properties:
+    category:
+      type: string
+      description: 费用类别
+  required: [category]
+  additionalProperties: false
