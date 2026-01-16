@@ -1,0 +1,7 @@
+id: demo_reimbursement
+prompt: 出差住宿费怎么报销
+tools: [get_reimbursement, get_order]
+expected_calls:
+  - name: get_reimbursement
+    arguments:
+      category: {equals: 差旅}

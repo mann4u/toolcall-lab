@@ -1,0 +1,7 @@
+id: demo_order
+prompt: 帮我查一下订单 A100 的状态
+tools: [get_order, get_reimbursement]
+expected_calls:
+  - name: get_order
+    arguments:
+      order_id: {equals: A100}

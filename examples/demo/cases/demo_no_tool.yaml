@@ -1,0 +1,4 @@
+id: demo_no_tool
+prompt: 解释一下什么是降水量
+tools: [get_weather, get_time]
+expected_calls: []
