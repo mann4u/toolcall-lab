@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "toolcall-lab"
-version = "0.1.0"
+version = "1.0.0"
 description = "评测模型第一轮工具调用决策的命令行工具"
 requires-python = ">=3.11"
 dependencies = [
