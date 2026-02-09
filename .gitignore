@@ -7,7 +7,3 @@ __pycache__/
 build/
 dist/
 /reports/
-
-# 本地计划与配图，始终不提交
-PLAN.md
-toolcall-matching.png
