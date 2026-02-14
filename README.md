@@ -48,7 +48,7 @@ src/toolcall_lab/
   reports/        统一汇总、终端、JSON、Markdown
 tools/            工具定义与参数 JSON Schema
 cases/            测试问题与预期
-examples/demo/    不含凭据的公开示例（含固定响应）
+examples/demo/    示例项目（含固定响应）
 models.yaml       模型配置示例
 tests/fixtures/   固定模型响应
 docs/             使用说明、计分说明、已知限制

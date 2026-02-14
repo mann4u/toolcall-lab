@@ -73,7 +73,7 @@ toolcall-lab compare <用例文件|cases 目录|项目根> --models <别名,别�
 
 ## 示例
 
-`examples/demo/` 是完整可复核的公开示例：4 条用例、4 个工具、2 个模型、8 个固定响应。其中 model-b 在 `demo_order` 上超时，用于演示覆盖率与共同样本对比。
+`examples/demo/` 是完整可复核的示例项目：4 条用例、4 个工具、2 个模型、8 个固定响应。其中 model-b 在 `demo_order` 上超时，用于演示覆盖率与共同样本对比。
 
 ```bash
 toolcall-lab check examples/demo

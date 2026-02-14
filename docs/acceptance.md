@@ -1,6 +1,6 @@
 # T01–T16 验收记录
 
-环境：macOS，Python 3.12.15（uv 虚拟环境 `.venv`），toolcall-lab 1.0.0。固定样例负责验证评测逻辑，真实模型请求负责验证接口兼容性；本记录中的在线部分为固定响应模拟，未使用真实密钥。
+环境：Python 3.12（uv 虚拟环境 `.venv`），toolcall-lab 1.0.0。固定样例负责验证评测逻辑，真实模型请求负责验证接口兼容性；本记录中的在线部分为固定响应模拟，未使用真实密钥。
 
 | 编号 | 操作 | 结果 | 证据 |
 |---|---|---|---|
@@ -16,7 +16,7 @@
 | T10 | 一次超时，其他请求正常 | 通过：继续完成其余组合，超时单列 | `test_t10_*` |
 | T11 | 完整响应参数损坏与响应截断 | 通过：前者参数失败，后者运行异常 | `test_t11_*` |
 | T12 | 模型请求调用函数 | 通过：不触发函数执行或第二轮请求 | `test_t12_*` |
-| T13 | 对照第 05 节样例生成三种报告 | 通过：共同样本与覆盖率一致 | `tests/test_v04.py::test_t13_three_reports_consistent` |
+| T13 | 对照 `examples/demo` 统计口径生成三种报告 | 通过：共同样本与覆盖率一致 | `tests/test_v04.py::test_t13_three_reports_consistent` |
 | T14 | 所有请求超时或共同样本为空 | 通过：无效分母显示暂无结果，JSON 为 null | `test_t14_*` |
 | T15 | 参数含换行、竖线，输出目录不可写 | 通过：正确转义，写入失败明确提示并非零退出 | `test_t15_*` |
 | T16 | 新环境安装、检查配置、运行测试 | 通过：CLI 可用，示例可复核，报告不含密钥 | 见下 |
@@ -24,12 +24,12 @@
 ## T16 复核步骤
 
 ```bash
-uv venv --python 3.12 /tmp/tcl-venv
-uv pip install --python /tmp/tcl-venv/bin/python -e ".[dev]"
-/tmp/tcl-venv/bin/toolcall-lab check examples/demo
-/tmp/tcl-venv/bin/toolcall-lab compare examples/demo --models model-a,model-b \
-  --fixtures examples/demo/fixtures --out /tmp/tcl-report
-/tmp/tcl-venv/bin/python -m pytest
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e ".[dev]"
+.venv/bin/toolcall-lab check examples/demo
+.venv/bin/toolcall-lab compare examples/demo --models model-a,model-b \
+  --fixtures examples/demo/fixtures --out reports/demo
+.venv/bin/python -m pytest
 ```
 
 预期：CLI 帮助与命令可用；`examples/demo` 检查通过（4 用例、4 工具、2 模型）；`compare` 退出码 3（model-b 在 `demo_order` 超时），报告保留失败与异常两类结果；报告中不含 `Bearer`、`api_key_env` 或密钥名。
