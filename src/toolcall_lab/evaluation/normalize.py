@@ -38,35 +38,24 @@ class ActualCall:
         name = data.get("name")
         if not isinstance(name, str) or not name:
             raise ValueError(f"第 {index} 个调用缺少 name")
-        if "arguments" in data:
-            arguments = data["arguments"]
-            if isinstance(arguments, str):
-                try:
-                    parsed = json.loads(arguments)
-                except json.JSONDecodeError as exc:
-                    return cls(index=index, name=name, raw_arguments=arguments, parse_error=str(exc))
-                if not isinstance(parsed, dict):
-                    return cls(
-                        index=index,
-                        name=name,
-                        raw_arguments=arguments,
-                        parse_error="参数 JSON 顶层必须是对象",
-                    )
-                return cls(index=index, name=name, raw_arguments=arguments, arguments=parsed)
-            if isinstance(arguments, dict):
-                return cls(
-                    index=index,
-                    name=name,
-                    raw_arguments=json.dumps(arguments, ensure_ascii=False),
-                    arguments=arguments,
-                )
+        if "arguments" not in data:
+            return cls(index=index, name=name, raw_arguments="", parse_error="缺少 arguments 字段")
+        arguments = data["arguments"]
+        if isinstance(arguments, str):
+            return cls.from_raw(index, name, arguments)
+        if isinstance(arguments, dict):
             return cls(
                 index=index,
                 name=name,
                 raw_arguments=json.dumps(arguments, ensure_ascii=False),
-                parse_error="参数必须是 JSON 对象",
+                arguments=arguments,
             )
-        return cls(index=index, name=name, raw_arguments="", parse_error="缺少 arguments 字段")
+        return cls(
+            index=index,
+            name=name,
+            raw_arguments=json.dumps(arguments, ensure_ascii=False),
+            parse_error="参数必须是 JSON 对象",
+        )
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {"index": self.index, "name": self.name}
