@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Callable
 from typing import Any
 
 from ..config.models import Case, ModelEntry, ToolDef
@@ -15,14 +15,7 @@ class AdapterError(Exception):
         self.message = message
 
 
-@dataclass
-class RequestRecord:
-    """发往模型的请求摘要，用于核对请求数量与内容边界。"""
-
-    case_id: str
-    model_alias: str
-    payload: dict[str, Any] = field(default_factory=dict)
-    attempt: int = 1
+SendFn = Callable[[Case, dict[str, ToolDef], ModelEntry], tuple[Any, dict[str, Any]]]
 
 
 def build_tools_payload(case: Case, tools: dict[str, ToolDef]) -> list[dict[str, Any]]:
