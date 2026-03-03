@@ -79,9 +79,6 @@ class OpenAICompatibleAdapter:
         self._transport = transport or _default_transport
         self._timeout = timeout
 
-    def request_count(self) -> int:
-        return 1
-
     def send(
         self, case: Case, tools: dict[str, ToolDef], entry: ModelEntry
     ) -> tuple[StandardResponse, dict[str, Any]]:
