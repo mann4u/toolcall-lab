@@ -33,9 +33,6 @@ class FixtureAdapter:
         self.fixture_dir = fixture_dir
         self.requests: list[dict[str, Any]] = []
 
-    def request_count(self) -> int:
-        return 1
-
     def _locate(self, case_id: str, alias: str) -> Path | None:
         for name in (f"{case_id}__{alias}.json", f"{case_id}.json"):
             path = self.fixture_dir / name
