@@ -46,7 +46,7 @@ class FixtureAdapter:
         self.requests.append({"case_id": case.id, "model": entry.model})
         path = self._locate(case.id, entry.alias)
         if path is None:
-            raise AdapterError("timeout", f"缺少固定响应：{case.id} / {entry.alias}")
+            raise AdapterError("missing_fixture", f"缺少固定响应：{case.id} / {entry.alias}")
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
