@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from ..adapters.base import AdapterError
+from ..adapters.base import AdapterError, SendFn
 from ..config.models import Case, ModelEntry, ToolDef
 from ..evaluation.evaluator import evaluate_case
 from .plan import RunPlan, Task
@@ -44,7 +42,7 @@ def new_run_id() -> str:
 def run_plan(
     plan: RunPlan,
     tools: dict[str, ToolDef],
-    send: Callable[[Case, dict[str, ToolDef], ModelEntry], tuple[Any, dict[str, Any]]],
+    send: SendFn,
     model_settings: dict[str, dict[str, Any]],
 ) -> RunResult:
     """顺序执行计划，单任务失败不影响其余任务，且不重试。"""
@@ -61,7 +59,7 @@ def run_plan(
 def _run_task(
     task: Task,
     tools: dict[str, ToolDef],
-    send: Callable[[Case, dict[str, ToolDef], ModelEntry], tuple[Any, dict[str, Any]]],
+    send: SendFn,
     result: RunResult,
 ) -> None:
     case = task.case
@@ -123,8 +121,3 @@ def _unsupported(case: Case, model: ModelEntry, reason: str) -> dict[str, Any]:
         "expected_count": len(case.expected_calls),
         "actual_count": 0,
     }
-
-
-def write_run_result(path: Any, result: RunResult) -> None:
-    payload = json.dumps(result.to_dict(), ensure_ascii=False, indent=2)
-    path.write_text(payload + "\n", encoding="utf-8")
