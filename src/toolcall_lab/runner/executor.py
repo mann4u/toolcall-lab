@@ -71,10 +71,14 @@ def _run_task(
         "attempt": 1,
     }
     if not model.supports_tools:
-        outcome = _unsupported(case, model, "模型配置声明不支持工具声明")
-        result.results.append(outcome)
         log_entry["outcome"] = "unsupported"
         result.request_log.append(log_entry)
+        result.results.append(_unsupported(case, model, "模型配置声明不支持工具声明"))
+        return
+    if len(case.expected_calls) > 1 and not model.supports_multiple_calls:
+        log_entry["outcome"] = "unsupported"
+        result.request_log.append(log_entry)
+        result.results.append(_unsupported(case, model, "模型配置声明不支持多次工具调用"))
         return
     try:
         response, meta = send(case, tools, model)
@@ -99,15 +103,7 @@ def _run_task(
     log_entry["outcome"] = "ok"
     log_entry["response_meta"] = meta
     result.request_log.append(log_entry)
-
-    if len(case.expected_calls) > 1 and not model.supports_multiple_calls:
-        outcome = _unsupported(case, model, "模型配置声明不支持多次工具调用")
-        outcome["unsupported"] = True
-        result.results.append(outcome)
-        return
-
-    evaluated = evaluate_case(case, tools, response, model=model.alias)
-    result.results.append(evaluated)
+    result.results.append(evaluate_case(case, tools, response, model=model.alias))
 
 
 def _unsupported(case: Case, model: ModelEntry, reason: str) -> dict[str, Any]:
