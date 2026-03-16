@@ -5,7 +5,6 @@ from typing import Any
 from ..runner.executor import RunResult
 
 VERDICTS = {"pass", "fail"}
-ERROR_STATUSES = {"error", "unsupported"}
 
 
 def _ratio(numerator: int, denominator: int) -> float | None:
