@@ -203,10 +203,13 @@ def load_models(path: Path, project: Project) -> None:
         project.models.append(entry)
 
 
-def load_project(root: Path) -> Project:
-    """读取 root 下的 tools/、cases/ 与可选 models.yaml。"""
+def load_project(root: Path, tools_dir: Path | None = None) -> Project:
+    """读取 root 下的 tools/、cases/ 与可选 models.yaml；tools_dir 可覆盖工具目录。"""
     project = Project()
-    load_tools(root / "tools", project)
+    if not root.exists():
+        project.errors.append(ConfigError(str(root), "", "路径不存在"))
+        return project
+    load_tools(tools_dir or (root / "tools"), project)
     load_cases(root / "cases", project)
     models_path = root / "models.yaml"
     if models_path.is_file():
