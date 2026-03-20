@@ -10,7 +10,7 @@ from rich.console import Console
 from .adapters import FixtureAdapter, OpenAICompatibleAdapter
 from .config.errors import ConfigError
 from .config.models import Case, ModelEntry
-from .config.project import Project, load_project, load_tools
+from .config.project import Project, load_project
 from .evaluation import StandardResponse, evaluate_case
 from .reports import build_summary, render_terminal, write_reports
 from .runner import RunResult, build_plan, run_plan
@@ -148,10 +148,7 @@ def evaluate(
 ) -> None:
     """用固定响应离线评价一条用例。"""
     root = _resolve_root(case_file)
-    project = load_project(root)
-    if tools_dir is not None:
-        project.tools = {}
-        load_tools(tools_dir, project)
+    project = load_project(root, tools_dir=tools_dir)
     if project.errors:
         _print_errors(project.errors)
         raise typer.Exit(EXIT_INVALID)
