@@ -172,7 +172,8 @@ def evaluate(
 
     result = evaluate_case(case, project.tools, response, model=model)
     console.print_json(json.dumps(result, ensure_ascii=False))
-    raise typer.Exit(EXIT_OK if result["status"] == "pass" else EXIT_FAILED)
+    status = result["status"]
+    raise typer.Exit(EXIT_OK if status == "pass" else EXIT_FAILED if status == "fail" else EXIT_RUNTIME)
 
 
 @app.command()
