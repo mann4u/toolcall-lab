@@ -63,6 +63,12 @@ def _select_models(project: Project, names: str | None) -> list[ModelEntry] | No
     if names is None:
         return list(project.models)
     wanted = [name.strip() for name in names.split(",") if name.strip()]
+    if not wanted:
+        error_console.print("[red]错误[/red] 未指定任何模型别名")
+        return None
+    if len(set(wanted)) != len(wanted):
+        error_console.print("[red]错误[/red] 模型别名列表中存在重复项")
+        return None
     by_alias = {entry.alias: entry for entry in project.models}
     missing = [name for name in wanted if name not in by_alias]
     if missing:
