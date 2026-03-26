@@ -199,6 +199,9 @@ def run(
     if not cases:
         error_console.print(f"[red]错误[/red] {target}: 没有可用用例")
         raise typer.Exit(EXIT_INVALID)
+    if "," in model:
+        error_console.print("[red]错误[/red] run 只接受一个模型别名，多模型请用 compare")
+        raise typer.Exit(EXIT_INVALID)
     models = _select_models(project, model)
     if models is None:
         raise typer.Exit(EXIT_INVALID)
