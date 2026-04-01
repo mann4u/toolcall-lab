@@ -90,13 +90,16 @@ def _execute(
     cases: list[Case],
     models: list[ModelEntry],
     fixtures: Path | None,
-) -> tuple[RunResult, list[str], list[str]]:
+) -> tuple[RunResult, list[str], list[str]] | None:
+    if fixtures is not None and not fixtures.is_dir():
+        _print_errors([ConfigError(str(fixtures), "", "固定响应目录不存在")])
+        return None
+    send, _adapter = _make_sender(fixtures)
     plan = build_plan(cases, models)
     settings = {
         entry.alias: {"model": entry.model, "settings": entry.generation_settings()}
         for entry in models
     }
-    send, _adapter = _make_sender(fixtures)
     console.print(
         f"计划执行 {plan.summary()['case_count']} 条用例 × {len(models)} 个模型，"
         f"预计请求 {plan.expected_requests} 次"
@@ -205,7 +208,10 @@ def run(
     models = _select_models(project, model)
     if models is None:
         raise typer.Exit(EXIT_INVALID)
-    run_result, case_ids, aliases = _execute(project, cases, models, fixtures)
+    executed = _execute(project, cases, models, fixtures)
+    if executed is None:
+        raise typer.Exit(EXIT_INVALID)
+    run_result, case_ids, aliases = executed
     summary = build_summary(run_result, case_ids, aliases)
     raise typer.Exit(_emit(summary, out))
 
@@ -230,7 +236,10 @@ def compare(
     selected = _select_models(project, models)
     if selected is None:
         raise typer.Exit(EXIT_INVALID)
-    run_result, case_ids, aliases = _execute(project, cases, selected, fixtures)
+    executed = _execute(project, cases, selected, fixtures)
+    if executed is None:
+        raise typer.Exit(EXIT_INVALID)
+    run_result, case_ids, aliases = executed
     summary = build_summary(run_result, case_ids, aliases)
     raise typer.Exit(_emit(summary, out))
 
