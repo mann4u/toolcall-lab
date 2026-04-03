@@ -60,7 +60,9 @@ def test_t13_three_reports_consistent(tmp_path: Path) -> None:
 
     json_path, md_path = write_reports(summary, tmp_path)
     payload = json.loads(json_path.read_text(encoding="utf-8"))
-    assert payload["models"]["model-b"]["pass_rate"] == payload["common"]["models"]["model-b"]["pass_rate"] or True
+    assert payload["models"]["model-b"]["pass_rate"] == round(1 / 3, 4)
+    assert payload["common"]["models"]["model-b"]["pass_rate"] == round(1 / 3, 4)
+    assert payload["models"]["model-a"]["pass_rate"] == 1.0
     assert payload["common"]["size"] == 3
     assert md_path.read_text(encoding="utf-8").startswith("# toolcall-lab 报告")
 
@@ -120,7 +122,7 @@ def test_t15_escape_newline_and_pipe(tmp_path: Path) -> None:
     )
     summary = build_summary(run_result, ["demo_weather"], ["model-a"])
     markdown = render_markdown(summary)
-    assert "上\\|海<br>换行" in markdown or "上\\|海" in markdown
+    assert "上\\|海<br>换行" in markdown
     assert "| 用例 |" in markdown
     assert escape_markdown("a|b\nc") == "a\\|b<br>c"
 
