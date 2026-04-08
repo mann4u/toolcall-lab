@@ -27,7 +27,7 @@ toolcall-lab check <项目根|cases 目录|用例文件>
 toolcall-lab evaluate <用例文件> <固定响应 JSON> [--tools <目录>] [--model <标识>]
 ```
 
-用固定响应离线评价一条用例，输出统一结果 JSON。通过退出码 0，可判定失败退出码 1，配置无效 2，响应不可读 3。
+用固定响应离线评价一条用例，输出统一结果 JSON。通过退出码 0，可判定失败退出码 1，配置无效 2，响应不可读或运行出错 3。`--tools` 覆盖项目根目录下的工具定义目录。
 
 ### run
 
@@ -35,7 +35,7 @@ toolcall-lab evaluate <用例文件> <固定响应 JSON> [--tools <目录>] [--m
 toolcall-lab run <用例文件|cases 目录|项目根> --model <别名> [--fixtures <目录>] [--out <目录>]
 ```
 
-运行一个模型。运行前会打印用例数、模型数与预计请求次数。提供 `--fixtures` 时从固定响应目录读取响应，不发起网络请求。
+运行一个模型，`--model` 只接受一个模型别名；多模型对照请使用 `compare`。运行前会打印用例数、模型数与预计请求次数。提供 `--fixtures` 时从已存在的固定响应目录读取响应，不发起网络请求。
 
 ### compare
 
@@ -43,7 +43,7 @@ toolcall-lab run <用例文件|cases 目录|项目根> --model <别名> [--fixtu
 toolcall-lab compare <用例文件|cases 目录|项目根> --models <别名,别名> [--fixtures <目录>] [--out <目录>]
 ```
 
-在相同用例集上逐个运行模型，按用例编号对齐。终端输出摘要；指定 `--out` 时同时生成 `results.json` 与 `summary.md`。
+在相同用例集上逐个运行模型，按用例编号对齐。`--models` 不接受空列表或重复别名。终端输出摘要；指定 `--out` 时同时生成 `results.json` 与 `summary.md`。
 
 ## 固定响应格式
 
@@ -58,7 +58,7 @@ toolcall-lab compare <用例文件|cases 目录|项目根> --models <别名,别�
 }
 ```
 
-`run` / `compare` 的 `--fixtures` 目录按 `<case_id>__<model_alias>.json` 查找，找不到时退回 `<case_id>.json`。文件内容可写 `{"error": "...", "error_kind": "timeout"}` 模拟请求失败。
+`run` / `compare` 的 `--fixtures` 目录按 `<case_id>__<model_alias>.json` 查找，找不到时退回 `<case_id>.json`；两者都不存在时记为 `missing_fixture` 错误。文件内容可写 `{"error": "...", "error_kind": "timeout"}` 模拟请求失败。
 
 ## 退出码
 
