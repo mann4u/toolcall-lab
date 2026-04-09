@@ -83,20 +83,11 @@ def _run_task(
     try:
         response, meta = send(case, tools, model)
     except AdapterError as exc:
-        log_entry["outcome"] = exc.kind
-        log_entry["message"] = exc.message
-        result.request_log.append(log_entry)
-        result.results.append(
-            {
-                "case_id": case.id,
-                "model": model.alias,
-                "status": "error",
-                "matched": [],
-                "issues": [{"code": exc.kind, "message": exc.message}],
-                "actual_calls": [],
-                "expected_count": len(case.expected_calls),
-                "actual_count": 0,
-            }
+        _record_send_error(result, log_entry, case, model, exc.kind, exc.message)
+        return
+    except Exception as exc:  # 单任务失败不得中断整批运行
+        _record_send_error(
+            result, log_entry, case, model, "unexpected_error", f"未预期的运行错误：{exc}"
         )
         return
 
@@ -104,6 +95,31 @@ def _run_task(
     log_entry["response_meta"] = meta
     result.request_log.append(log_entry)
     result.results.append(evaluate_case(case, tools, response, model=model.alias))
+
+
+def _record_send_error(
+    result: RunResult,
+    log_entry: dict[str, Any],
+    case: Case,
+    model: ModelEntry,
+    kind: str,
+    message: str,
+) -> None:
+    log_entry["outcome"] = kind
+    log_entry["message"] = message
+    result.request_log.append(log_entry)
+    result.results.append(
+        {
+            "case_id": case.id,
+            "model": model.alias,
+            "status": "error",
+            "matched": [],
+            "issues": [{"code": kind, "message": message}],
+            "actual_calls": [],
+            "expected_count": len(case.expected_calls),
+            "actual_count": 0,
+        }
+    )
 
 
 def _unsupported(case: Case, model: ModelEntry, reason: str) -> dict[str, Any]:
