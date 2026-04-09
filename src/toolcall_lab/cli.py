@@ -156,6 +156,9 @@ def evaluate(
     model: str | None = typer.Option(None, "--model", help="结果中记录的模型标识"),
 ) -> None:
     """用固定响应离线评价一条用例。"""
+    if not case_file.is_file():
+        error_console.print(f"[red]错误[/red] {case_file}: evaluate 需要一个用例文件")
+        raise typer.Exit(EXIT_INVALID)
     root = _resolve_root(case_file)
     project = load_project(root, tools_dir=tools_dir)
     if project.errors:
