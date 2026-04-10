@@ -173,3 +173,40 @@ def test_summary_json_matches_models_and_common(tmp_path: Path) -> None:
     assert payload["models"]["model-b"]["pass_rate"] == round(1 / 3, 4)
     assert payload["common"]["models"]["model-b"]["pass_rate"] == round(1 / 3, 4)
     assert payload["models"]["model-a"]["pass_rate"] == 1.0
+
+
+def test_evaluate_rejects_directory(tmp_path: Path) -> None:
+    result = RUNNER.invoke(
+        app,
+        [
+            "evaluate",
+            str(DEMO / "cases"),
+            str(FIXTURES / "one_call_shanghai.json"),
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "evaluate" in result.output and "用例文件" in result.output
+
+
+def test_unexpected_adapter_exception_is_isolated(tmp_path: Path) -> None:
+    from toolcall_lab.runner import build_plan, run_plan
+
+    project = load_project(DEMO)
+    calls: list[str] = []
+
+    def flaky(case, tools, model):
+        calls.append(case.id)
+        if case.id == "demo_weather":
+            raise RuntimeError("模拟意外错误")
+        adapter = FixtureAdapter(DEMO / "fixtures")
+        return adapter.send(case, tools, model)
+
+    selected = [c for c in project.cases if c.id in {"demo_weather", "demo_reimbursement"}]
+    plan = build_plan(selected, project.models[:1])
+    run_result = run_plan(plan, project.tools, flaky, {})
+    assert len(run_result.results) == 2
+    statuses = {item["case_id"]: item["status"] for item in run_result.results}
+    assert statuses["demo_weather"] == "error"
+    assert statuses["demo_reimbursement"] == "pass"
+    failed = next(item for item in run_result.results if item["case_id"] == "demo_weather")
+    assert failed["issues"][0]["code"] == "unexpected_error"
